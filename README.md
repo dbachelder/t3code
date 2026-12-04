@@ -154,11 +154,11 @@ repository.
 
 ```sh
 mkdir -p ~/.config/systemd/user/t3code.service.d
-printf '[Service]\nEnvironment=T3CODE_RELEASE_BASE_URL=https://github.com/dbachelder/t3code/releases/download\n' \
+printf '[Service]\nEnvironment=T3CODE_RELEASE_BASE_URL=https://github.com/zumper/t3code/releases/download\n' \
   > ~/.config/systemd/user/t3code.service.d/daily.conf
 systemctl --user daemon-reload
-echo 'export T3CODE_RELEASE_BASE_URL=https://github.com/dbachelder/t3code/releases/download' >> ~/.profile
-T3CODE_RELEASE_BASE_URL=https://github.com/dbachelder/t3code/releases/download \
+echo 'export T3CODE_RELEASE_BASE_URL=https://github.com/zumper/t3code/releases/download' >> ~/.profile
+T3CODE_RELEASE_BASE_URL=https://github.com/zumper/t3code/releases/download \
   t3 update <newest release version, e.g. 0.1.8-nightly.20261107.4340> --yes
 ```
 
@@ -181,13 +181,13 @@ Set it up once:
 ```sh
 sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain ~/.config/t3code-daily/cert.pem
 cd ~/actions-runner-t3code
-./config.sh --url https://github.com/dbachelder/t3code --token <registration token> \
+./config.sh --url https://github.com/zumper/t3code --token <registration token> \
   --name "$(scutil --get LocalHostName)-t3-daily" --labels t3-daily-mac --no-default-labels --work _work
 ./svc.sh install && ./svc.sh start     # ./svc.sh stop / uninstall to remove it
 ```
 
 Get the registration token with
-`gh api -X POST repos/dbachelder/t3code/actions/runners/registration-token -q .token`. The service
+`gh api -X POST repos/zumper/t3code/actions/runners/registration-token -q .token`. The service
 keeps the `PATH` it was installed with, so reinstall it (`./svc.sh uninstall && ./svc.sh install`)
 after moving `vp` or `cargo`.
 
@@ -197,13 +197,13 @@ after moving `vp` or `cargo`.
 git fetch upstream --tags
 git switch daily && git rebase --onto <new nightly tag> <old base tag> daily
 git push --force-with-lease fork daily
-gh workflow run daily-release.yml -R dbachelder/t3code
+gh workflow run daily-release.yml -R zumper/t3code
 ```
 
 To ship a patch before the next upstream nightly, build an upstream commit instead of a tag:
 
 ```sh
-gh workflow run daily-release.yml -R dbachelder/t3code \
+gh workflow run daily-release.yml -R zumper/t3code \
   -f ref=<upstream commit SHA> -f version=0.1.10-nightly.<today YYYYMMDD>.<N>
 ```
 
