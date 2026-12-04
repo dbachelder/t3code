@@ -74,6 +74,26 @@ details card).
 Other hosts behave as upstream. A host opts in with the `pendingReviewers` capability, which says
 its detail read lists only reviews still owed.
 
+### Reviewers on the thread details pull request card
+
+Upstream, the pull request card in the thread details panel shows checks and the merge action but
+nothing about reviews, so an approval stays invisible until you open the pull request.
+
+Here, an open pull request's card also shows its reviewers after the checks, with a button to ask
+for another review:
+
+![The thread details card for #11138: checks passed, roomie-review's avatar ringed green for approved, the request-a-review button, and Merge](docs/thread-details-reviewers.png)
+
+- **Avatars:** each reviewer's ring shows their latest verdict: approved, changes requested,
+  commented, or out of date once commits land after it. Hover for their name and verdict.
+  Someone who reviewed still shows after GitHub drops them from the request list, so a bot's
+  approval appears too.
+- **Request a review:** the person-plus button opens the same searchable picker as the
+  pull request's Summary tab. It's greyed out without write access, and hidden on hosts that
+  can't list people (Azure DevOps).
+- Merged and closed pull requests look as upstream. The card reads the pull request's activity
+  to find verdicts; opening the pull request afterwards reuses it.
+
 ### T3 Connect works when `--host` names a specific address
 
 Binding the server to one address, such as a Tailscale IP:
