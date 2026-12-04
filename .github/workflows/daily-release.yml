@@ -214,8 +214,9 @@ jobs:
 
       - run: cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target aarch64-apple-darwin
 
-      # electron-builder only signs with an identity macOS trusts for code signing.
-      - name: Trust the signing certificate
+      # The Developer ID certificate chains to Apple's root through the intermediate carried in
+      # the .p12, so no trust setting is needed; check the chain before a long build.
+      - name: Check the signing certificate
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -223,14 +224,12 @@ jobs:
           set -euo pipefail
           printf '%s' "$CSC_LINK" | base64 --decode > "$RUNNER_TEMP/signing.p12"
           /usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/signing.p12" -clcerts -nokeys -passin env:CSC_KEY_PASSWORD -out "$RUNNER_TEMP/signing.pem"
+          /usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/signing.p12" -cacerts -nokeys -passin env:CSC_KEY_PASSWORD -out "$RUNNER_TEMP/intermediate.pem"
           rm "$RUNNER_TEMP/signing.p12"
-          if [[ "$RUNNER_ENVIRONMENT" == github-hosted ]]; then
-            sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/signing.pem"
-          elif ! security verify-cert -c "$RUNNER_TEMP/signing.pem" -p codeSign >/dev/null; then
-            echo "::error::Trust the signing certificate for code signing on this Mac once (see README.md)."
-            exit 1
-          fi
-          echo "CERT_SHA1=$(/usr/bin/openssl x509 -in "$RUNNER_TEMP/signing.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')" >> "$GITHUB_ENV"
+          security verify-cert -c "$RUNNER_TEMP/signing.pem" -c "$RUNNER_TEMP/intermediate.pem" -p codeSign
+          team=$(/usr/bin/openssl x509 -in "$RUNNER_TEMP/signing.pem" -noout -subject -nameopt multiline | sed -n 's/^ *organizationalUnitName *= *//p')
+          [[ -n "$team" ]]
+          echo "TEAM_ID=$team" >> "$GITHUB_ENV"
 
       - name: Build signed desktop app
         env:
@@ -240,7 +239,7 @@ jobs:
         run: node scripts/build-desktop-artifact.ts --platform mac --target dmg --arch arm64 --build-version "$VERSION" --skip-build --signed --verbose
 
       # The in-app updater only installs a build that meets the running app's designated
-      # requirement, so every release must pin the same certificate rather than its own hash.
+      # requirement, so every release must name the same Apple team rather than its own hash.
       - name: Check the update is installable over the last one
         run: |
           set -euo pipefail
@@ -250,7 +249,9 @@ jobs:
           requirement=$(codesign -d -r- "$app" 2>&1 | sed -n 's/^designated => //p')
           echo "$requirement"
           [[ "$requirement" == *"identifier \"com.t3tools.t3code\""* ]]
-          [[ "$requirement" == *"certificate leaf = H\"$(echo "$CERT_SHA1" | tr 'A-F' 'a-f')\""* ]]
+          [[ "$requirement" == *"anchor apple generic"* ]]
+          [[ "$requirement" == *"certificate leaf[subject.OU] = $TEAM_ID"* ]]
+          codesign -dvv "$app" 2>&1 | grep -qx "TeamIdentifier=$TEAM_ID"
           grep -q "^owner: $GITHUB_REPOSITORY_OWNER$" "$app/Contents/Resources/app-update.yml"
           cat "$app/Contents/Resources/app-update.yml"
 

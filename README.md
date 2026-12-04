@@ -118,9 +118,9 @@ build's launch check works on a Mac where T3 Code (Nightly) is already open.
 
 When `T3CODE_APPLE_TEAM_ID` is unset, `scripts/build-desktop-artifact.ts` signs the app with
 whichever certificate electron-builder finds, and uses the runtime entitlements without the
-passkey ones (those need an Apple team and a provisioning profile). That is how this repository
-signs its releases with a self-signed certificate. As a result, passkey sign-in in the built-in
-browser is not available in this build.
+passkey ones (those need T3's Apple team and its provisioning profile). That is how this
+repository signs its releases with Zumper's Developer ID certificate. As a result, passkey sign-in
+in the built-in browser is not available in this build.
 
 ## How releases are built
 
@@ -135,14 +135,20 @@ browser is not available in this build.
   the job waits for it. To build one run on GitHub's runners instead, start it by hand with
   `-f mac_runner=github`.
 
-The macOS app is signed with a self-signed certificate (secrets `CSC_LINK`, `CSC_KEY_PASSWORD`). The in-app
-updater only installs builds signed by the same certificate, so do not replace it.
+The macOS app is signed with a dedicated **Developer ID Application: Zumper, Inc. (ZF2J5GWCT9)**
+certificate (secrets `CSC_LINK`, `CSC_KEY_PASSWORD`; the `.p12` carries Apple's Developer ID G2
+intermediate). The in-app updater only installs builds from the same Apple team, and the macOS
+keychain trusts the team across updates, so keep signing with team ZF2J5GWCT9. When the
+certificate expires (Jan 2028), ask Zumper's Apple account holder for a new Developer ID
+Application certificate on the same team. Builds before 2026-12-04 were self-signed, so the
+updater can't move them to the Developer ID builds; reinstall those once from the `.dmg`.
 
 ## Machines
 
 **macOS desktop:** quit T3 Code, install the `.dmg` from the newest release over
 `/Applications/T3 Code (Nightly).app`, then run
-`xattr -dr com.apple.quarantine "/Applications/T3 Code (Nightly).app"` (the app is not notarized).
+`xattr -dr com.apple.quarantine "/Applications/T3 Code (Nightly).app"` (the app is signed but not
+yet notarized).
 After that, Settings → About updates from this repository.
 
 **Linux desktop (x64):** quit T3 Code and install the newest release's `.deb`
@@ -175,11 +181,9 @@ Approval for running fork pull request workflows → Require approval for all ex
 contributors**), since a public repository's pull requests could otherwise run code on the Mac.
 
 On the Mac, the job uses the owner's own `vp` and Homebrew `cargo` instead of installing toolchains
-into their home, and it expects the signing certificate to be trusted for code signing already.
-Set it up once:
+into their home. Set it up once:
 
 ```sh
-sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain ~/.config/t3code-daily/cert.pem
 cd ~/actions-runner-t3code
 ./config.sh --url https://github.com/zumper/t3code --token <registration token> \
   --name "$(scutil --get LocalHostName)-t3-daily" --labels t3-daily-mac --no-default-labels --work _work
